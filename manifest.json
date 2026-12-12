@@ -1,0 +1,26 @@
+{
+  "name": "CashLogger — Personal Wealth & Cash Flow Ledger",
+  "short_name": "CashLogger",
+  "description": "Local-first personal finance, IDR cash flow, asset allocation, and Google Drive cloud-synced wealth ledger.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0D0B0C",
+  "theme_color": "#0D0B0C",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

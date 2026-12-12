@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Personal Finance, Cash Flow &amp; Wealth Allocation Command Center" />
+  <meta name="theme-color" content="#0D0B0C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CashLogger" />
+  <meta name="application-name" content="CashLogger" />
+  <title>CashLogger — Personal Wealth &amp; Cash Flow Ledger</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Google Identity Services (OAuth 2.0 Token Model — zero external backend, non-blocking offline fallback) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- SheetJS Community Edition for client-side .xlsx generation & parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Utility Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-diamond"></span>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>CashLogger</h1>
+            <span class="brand-badge">WEALTH LEDGER</span>
+          </div>
+          <p class="brand-subtitle">Personal Finance &amp; Asset Allocation Command Center</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="period-control" title="Active month for KPIs and monthly surplus calculations">
+          <label for="activeMonthInput" class="sr-only">Active Month</label>
+          <button type="button" id="prevMonthBtn" class="btn-icon" aria-label="Previous month" title="Previous Month">
+            &#8249;
+          </button>
+          <input type="month" id="activeMonthInput" class="month-picker" />
+          <button type="button" id="nextMonthBtn" class="btn-icon" aria-label="Next month" title="Next Month">
+            &#8250;
+          </button>
+          <button type="button" id="currentMonthBtn" class="btn btn-ghost btn-xs">Today</button>
+        </div>
+
+        <div class="action-cluster">
+          <button
+            type="button"
+            id="openCloudSyncBtn"
+            class="btn btn-secondary btn-cloud-trigger"
+            title="Google Drive Cloud Sync (appDataFolder)"
+          >
+            <span class="sync-dot sync-dot-local" id="topbarSyncDot" aria-hidden="true"></span>
+            <span id="topbarSyncLabel">Drive Sync</span>
+          </button>
+
+          <div class="dropdown-wrap">
+            <button type="button" id="xlsxMenuBtn" class="btn btn-secondary" aria-haspopup="true" aria-expanded="false">
+              <span>Excel (.xlsx)</span>
+              <span class="caret">&#9662;</span>
+            </button>
+            <div id="xlsxDropdown" class="dropdown-menu" role="menu" hidden>
+              <button type="button" id="downloadTemplateBtn" class="dropdown-item" role="menuitem">
+                <span class="item-title">Download .xlsx Template</span>
+                <span class="item-desc">Pre-filled template + Reference Guide</span>
+              </button>
+              <button type="button" id="triggerImportXlsxBtn" class="dropdown-item" role="menuitem">
+                <span class="item-title">Import .xlsx Ledger</span>
+                <span class="item-desc">Validate &amp; batch-import transactions</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dropdown-wrap">
+            <button type="button" id="backupMenuBtn" class="btn btn-secondary" aria-haspopup="true" aria-expanded="false">
+              <span>Backup &amp; Data</span>
+              <span class="caret">&#9662;</span>
+            </button>
+            <div id="backupDropdown" class="dropdown-menu dropdown-right" role="menu" hidden>
+              <button type="button" id="exportJsonBtn" class="dropdown-item" role="menuitem">
+                <span class="item-title">Export JSON Backup</span>
+                <span class="item-desc">Save timestamped snapshot to disk</span>
+              </button>
+              <button type="button" id="triggerImportJsonBtn" class="dropdown-item" role="menuitem">
+                <span class="item-title">Import JSON Backup</span>
+                <span class="item-desc">Restore complete application state</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="dropdownCloudSyncBtn" class="dropdown-item" role="menuitem">
+                <span class="item-title">Google Drive Cloud Sync</span>
+                <span class="item-desc">Private appDataFolder OAuth 2.0 sync</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="resetStateBtn" class="dropdown-item dropdown-danger" role="menuitem">
+                <span class="item-title">Reset to Default State</span>
+                <span class="item-desc">Restore initial seeded accounts</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="openNewTxBtn" class="btn btn-primary" title="Shortcut: Press N">
+            <span>+ New Transaction</span>
+            <kbd class="kbd-hint">N</kbd>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hidden File Inputs for Imports -->
+    <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" hidden />
+    <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+
+    <!-- Module 1: Top KPI Command Bar -->
+    <section class="kpi-grid" aria-label="Key Financial Indicators">
+      <!-- KPI 1: Total Net Worth -->
+      <article class="kpi-card kpi-featured">
+        <div class="kpi-header">
+          <span class="kpi-label">Total Net Worth</span>
+          <span class="kpi-pill" id="kpiAssetCountPill">10 Assets</span>
+        </div>
+        <div class="kpi-value mono" id="kpiNetWorth">Rp 0</div>
+        <div class="kpi-meta-stack">
+          <div class="kpi-subrow">
+            <span class="text-muted">Liquid &amp; Cash:</span>
+            <span class="mono" id="kpiLiquidCashTotal">Rp 0</span>
+          </div>
+          <div class="kpi-subrow">
+            <span class="text-muted">Gold Unrealized P&amp;L:</span>
+            <span class="mono" id="kpiGoldPnl">Rp 0 (0.00%)</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 2: Food Allowance Safe-to-Spend -->
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Food Safe-to-Spend / Day</span>
+          <button type="button" id="openFoodConfigBtn" class="btn-link" title="Configure Food Allowance Cap &amp; Rules">
+            Configure
+          </button>
+        </div>
+        <div class="kpi-value mono" id="kpiFoodDailySafe">Rp 0</div>
+        <div class="progress-track" aria-label="Food budget usage">
+          <div class="progress-fill" id="kpiFoodProgressFill" style="width: 0%"></div>
+        </div>
+        <div class="kpi-meta-stack">
+          <div class="kpi-subrow">
+            <span class="text-muted">Remaining Budget:</span>
+            <span class="mono" id="kpiFoodRemaining">Rp 0 / Rp 2.000.000</span>
+          </div>
+          <div class="kpi-subrow">
+            <span class="text-muted" id="kpiFoodDaysLabel">Days Left (incl. today):</span>
+            <span class="mono" id="kpiFoodSpentLabel">Spent: Rp 0</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 3: Overall Monthly Cash Flow & Surplus -->
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Monthly Net Cash Flow</span>
+          <span class="kpi-tag" id="kpiActiveMonthBadge">Current Month</span>
+        </div>
+        <div class="kpi-value mono" id="kpiMonthlySurplus">Rp 0</div>
+        <div class="kpi-meta-stack">
+          <div class="kpi-subrow">
+            <span class="text-positive mono" id="kpiMonthlyIncome">+Rp 0</span>
+            <span class="text-negative mono" id="kpiMonthlyExpense">-Rp 0</span>
+          </div>
+          <div class="kpi-subrow">
+            <span class="text-muted">Non-Food Daily Pace:</span>
+            <span class="mono" id="kpiNonFoodDailySafe">Rp 0 / day</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 4: Unallocated / Deployable Surplus -->
+      <article class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Deployable Surplus</span>
+          <a href="#allocationSection" class="btn-link">Allocate &rarr;</a>
+        </div>
+        <div class="kpi-value mono" id="kpiDeployableSurplus">Rp 0</div>
+        <div class="kpi-meta-stack">
+          <div class="kpi-subrow">
+            <span class="text-muted">Allocated to Jars:</span>
+            <span class="mono" id="kpiAllocatedThisMonth">Rp 0</span>
+          </div>
+          <div class="kpi-subrow">
+            <span class="text-muted">Internal Transfers:</span>
+            <span class="mono" id="kpiTransferVolume">Rp 0</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Main Dashboard Grid -->
+    <main class="workspace-grid">
+      <!-- Left Column: Accounts & Asset Manager + Visual Breakdown -->
+      <div class="column-left">
+        <!-- Module 2: Account & Asset Manager -->
+        <section class="panel" aria-labelledby="accountsHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="accountsHeading" class="panel-title">Accounts &amp; Asset Portfolio</h2>
+              <p class="panel-subtitle">Tap reconcile on any account or update live UBS Gold pricing</p>
+            </div>
+            <button type="button" id="openAddAccountBtn" class="btn btn-secondary btn-sm">
+              + Add Account
+            </button>
+          </div>
+
+          <!-- Asset Composition Bar & Canvas Chart -->
+          <div class="portfolio-visual">
+            <div class="canvas-chart-wrap">
+              <canvas id="netWorthCanvas" width="140" height="140" aria-label="Net worth allocation chart"></canvas>
+              <div class="canvas-center-label">
+                <span class="tiny-label">PORTFOLIO</span>
+                <strong id="chartTopShare" class="mono">100%</strong>
+              </div>
+            </div>
+            <div class="allocation-legend" id="portfolioLegend">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+
+          <!-- Group 1: Liquid Bank & E-Wallets -->
+          <div class="asset-group">
+            <div class="asset-group-header">
+              <h3 class="asset-group-title">Liquid Bank &amp; E-Wallets</h3>
+              <span class="asset-group-sum mono" id="sumLiquidGroup">Rp 0</span>
+            </div>
+            <div class="account-cards-grid" id="liquidAccountsContainer"></div>
+          </div>
+
+          <!-- Group 2: Physical Cash -->
+          <div class="asset-group">
+            <div class="asset-group-header">
+              <h3 class="asset-group-title">Physical Cash</h3>
+              <span class="asset-group-sum mono" id="sumCashGroup">Rp 0</span>
+            </div>
+            <div class="account-cards-grid" id="cashAccountsContainer"></div>
+          </div>
+
+          <!-- Group 3: Investments & Precious Metals -->
+          <div class="asset-group">
+            <div class="asset-group-header">
+              <h3 class="asset-group-title">Investments &amp; Precious Metals</h3>
+              <span class="asset-group-sum mono" id="sumInvestmentGroup">Rp 0</span>
+            </div>
+
+            <!-- Dedicated UBS Gold Live Valuation Card -->
+            <div class="gold-card" id="ubsGoldCard">
+              <div class="gold-card-top">
+                <div>
+                  <div class="gold-title-row">
+                    <span class="gold-badge">METAL</span>
+                    <h4 id="goldCardTitle">UBS Gold (2g)</h4>
+                  </div>
+                  <p class="gold-subcopy" id="goldBasisText">
+                    Cost Basis: Rp 5.172.000 (Rp 2.586.000 / g)
+                  </p>
+                </div>
+                <div class="gold-valuation-right">
+                  <div class="gold-live-value mono" id="goldLiveValuation">Rp 5.172.000</div>
+                  <div class="gold-pnl mono" id="goldCardPnl">Rp 0 (0.00%)</div>
+                </div>
+              </div>
+
+              <div class="gold-controls-row">
+                <div class="gold-inline-field">
+                  <label for="goldMarketPriceInput">Current UBS Gold Market Price / g (IDR)</label>
+                  <div class="inline-input-group">
+                    <span class="input-prefix">Rp</span>
+                    <input
+                      type="number"
+                      id="goldMarketPriceInput"
+                      inputmode="numeric"
+                      min="0"
+                      step="1000"
+                      class="input-control mono"
+                    />
+                    <button type="button" id="applyGoldPriceBtn" class="btn btn-secondary btn-xs">
+                      Update
+                    </button>
+                  </div>
+                </div>
+                <button type="button" id="openGoldHoldingsModalBtn" class="btn btn-ghost btn-xs">
+                  Edit Grams / Basis
+                </button>
+              </div>
+            </div>
+
+            <div class="account-cards-grid" id="investmentAccountsContainer"></div>
+          </div>
+        </section>
+
+        <!-- Module 4: Customizable Surplus Allocation Jars -->
+        <section class="panel" id="allocationSection" aria-labelledby="jarsHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="jarsHeading" class="panel-title">Surplus Allocation Jars</h2>
+              <p class="panel-subtitle">Distribute monthly deployable surplus or custom lump sums</p>
+            </div>
+            <button type="button" id="openEditJarsBtn" class="btn btn-secondary btn-sm">
+              Edit Rules (100%)
+            </button>
+          </div>
+
+          <div class="jar-source-bar">
+            <div class="segmented-control" role="radiogroup" aria-label="Surplus calculation source">
+              <button type="button" id="jarModeSurplusBtn" class="seg-btn active" data-mode="surplus">
+                Deployable Surplus
+              </button>
+              <button type="button" id="jarModeCustomBtn" class="seg-btn" data-mode="custom">
+                Custom Lump-Sum
+              </button>
+            </div>
+
+            <div class="jar-pool-display" id="jarSurplusPoolWrap">
+              <span class="text-muted">Pool:</span>
+              <strong class="mono" id="jarActivePoolValue">Rp 0</strong>
+            </div>
+
+            <div class="jar-custom-input-wrap" id="jarCustomInputWrap" hidden>
+              <span class="input-prefix">Rp</span>
+              <input
+                type="number"
+                id="jarCustomAmountInput"
+                inputmode="numeric"
+                min="0"
+                step="10000"
+                value="1000000"
+                class="input-control mono"
+                aria-label="Custom lump-sum amount in IDR"
+              />
+            </div>
+          </div>
+
+          <div class="jars-list" id="jarsListContainer">
+            <!-- Populated by app.js -->
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Transaction Ledger & Monthly Category Breakdown -->
+      <div class="column-right">
+        <!-- Monthly Expense Category Breakdown Strip -->
+        <section class="panel panel-compact" aria-labelledby="spendingBreakdownHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="spendingBreakdownHeading" class="panel-title">Monthly Category Spending</h2>
+              <p class="panel-subtitle" id="spendingSubtitle">Current month expense distribution</p>
+            </div>
+            <span class="mono text-secondary" id="spendingTotalBadge">Rp 0</span>
+          </div>
+          <div id="categoryBarsContainer" class="category-bars">
+            <!-- Populated by app.js -->
+          </div>
+        </section>
+
+        <!-- Module 3: Transaction Ledger -->
+        <section class="panel ledger-panel" aria-labelledby="ledgerHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="ledgerHeading" class="panel-title">Transaction Ledger</h2>
+              <p class="panel-subtitle">
+                Income, expenses &amp; balance-neutral internal transfers
+              </p>
+            </div>
+            <div class="ledger-header-actions">
+              <span class="tx-count-badge mono" id="ledgerCountBadge">0 entries</span>
+              <button type="button" id="ledgerNewTxBtn" class="btn btn-primary btn-sm">
+                + Record Entry
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter & Search Bar -->
+          <div class="filter-bar">
+            <div class="filter-search">
+              <input
+                type="search"
+                id="filterSearchInput"
+                class="input-control"
+                placeholder="Search note, category, account..."
+                aria-label="Search transactions"
+              />
+            </div>
+            <select id="filterMonthSelect" class="select-control" aria-label="Filter by month">
+              <option value="ALL">All Months</option>
+            </select>
+            <select id="filterTypeSelect" class="select-control" aria-label="Filter by transaction type">
+              <option value="ALL">All Types</option>
+              <option value="Expense">Expense</option>
+              <option value="Income">Income</option>
+              <option value="Transfer">Transfer</option>
+            </select>
+            <select id="filterAccountSelect" class="select-control" aria-label="Filter by account">
+              <option value="ALL">All Accounts</option>
+            </select>
+            <select id="filterCategorySelect" class="select-control" aria-label="Filter by category">
+              <option value="ALL">All Categories</option>
+            </select>
+            <button type="button" id="clearFiltersBtn" class="btn btn-ghost btn-xs" title="Reset filters">
+              Reset
+            </button>
+          </div>
+
+          <!-- Filtered Summary Strip -->
+          <div class="filtered-summary-bar" id="filteredSummaryBar">
+            <span>Filtered View &mdash;</span>
+            <span>In: <strong class="text-positive mono" id="filteredIncomeSum">Rp 0</strong></span>
+            <span>Out: <strong class="text-negative mono" id="filteredExpenseSum">Rp 0</strong></span>
+            <span>Transfers: <strong class="mono" id="filteredTransferSum">Rp 0</strong></span>
+          </div>
+
+          <!-- Ledger Table (Responsive Stacked Cards on Mobile Viewports) -->
+          <div class="table-scroll ledger-scroll-container">
+            <table class="ledger-table ledger-responsive-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Account Flow</th>
+                  <th>Category &amp; Note</th>
+                  <th class="th-right">Amount (IDR)</th>
+                  <th class="th-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody">
+                <!-- Populated by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <span>Local-first (<code class="mono">wonx_wealth_ledger_v1</code>) &bull; Optional Google Drive <code class="mono">appDataFolder</code> Sync &bull; Ready for <code class="mono">wonxdev.github.io</code></span>
+      <span class="desktop-shortcut-note">Press <kbd class="kbd-hint">N</kbd> anywhere to log a transaction</span>
+    </footer>
+  </div>
+
+  <!-- Mobile Thumb-Reachable Floating Action Button -->
+  <button
+    type="button"
+    id="mobileFabNewTxBtn"
+    class="mobile-fab"
+    aria-label="New Transaction"
+  >
+    <span class="mobile-fab-plus" aria-hidden="true">+</span>
+    <span>New Transaction</span>
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADD / EDIT TRANSACTION                                       -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="txModal" role="dialog" aria-modal="true" aria-labelledby="txModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="txModalTitle">New Transaction</h3>
+        <button type="button" class="modal-close" data-close-modal="txModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="txForm" class="modal-form">
+        <div class="modal-body">
+          <input type="hidden" id="txIdInput" />
+          <input type="hidden" id="txJarIdInput" />
+
+          <div class="tx-edit-banner" id="txEditContextBanner" hidden>
+            <div class="tx-edit-banner-title">Editing Existing Entry (Atomic Rollback Active)</div>
+            <div class="tx-edit-banner-meta mono" id="txEditContextSummary"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Transaction Type</label>
+            <div class="type-selector" role="radiogroup" aria-label="Transaction Type">
+              <button type="button" class="type-pill active" data-tx-type="Expense">Expense</button>
+              <button type="button" class="type-pill" data-tx-type="Income">Income</button>
+              <button type="button" class="type-pill" data-tx-type="Transfer">Transfer</button>
+            </div>
+            <input type="hidden" id="txTypeInput" value="Expense" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="txDateInput" class="form-label">Date</label>
+              <input type="date" id="txDateInput" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="txAmountInput" class="form-label">
+                <span>Amount (IDR)</span>
+                <span class="amount-live-preview mono" id="txAmountPreview">Rp 0</span>
+              </label>
+              <input
+                type="number"
+                id="txAmountInput"
+                inputmode="numeric"
+                class="input-control mono"
+                min="1"
+                step="1"
+                placeholder="e.g. 45000"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="form-row-2" id="txAccountsRow">
+            <div class="form-group">
+              <label for="txFromAccountSelect" class="form-label" id="txFromAccountLabel">From Account</label>
+              <select id="txFromAccountSelect" class="select-control" required></select>
+            </div>
+            <div class="form-group" id="txToAccountGroup" hidden>
+              <label for="txToAccountSelect" class="form-label">To Account</label>
+              <select id="txToAccountSelect" class="select-control"></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="txCategorySelect" class="form-label">Category</label>
+            <select id="txCategorySelect" class="select-control" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="txNoteInput" class="form-label">Note / Description ("For what")</label>
+            <input
+              type="text"
+              id="txNoteInput"
+              class="input-control"
+              maxlength="160"
+              placeholder="e.g. Ayam Geprek dinner, Monthly Kos Wi-Fi, ATM top-up..."
+            />
+          </div>
+
+          <div class="form-group checkbox-row" id="txJarAllocationRow" hidden>
+            <label class="checkbox-label">
+              <input type="checkbox" id="txIsJarAllocationCheck" />
+              <span>Count this transfer toward current month's <strong>Allocated Surplus Jars</strong></span>
+            </label>
+          </div>
+
+          <div class="form-error" id="txFormError" hidden></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="txModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="txSubmitBtn">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ADD / RECONCILE ACCOUNT                                      -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle" hidden>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="accountModalTitle">Add Account</h3>
+        <button type="button" class="modal-close" data-close-modal="accountModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="accountForm" class="modal-form">
+        <div class="modal-body">
+          <input type="hidden" id="accIdInput" />
+
+          <div class="form-group">
+            <label for="accNameInput" class="form-label">Account Name</label>
+            <input
+              type="text"
+              id="accNameInput"
+              class="input-control"
+              maxlength="48"
+              placeholder="e.g. Mandiri, OVO, SeaBank"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="accGroupSelect" class="form-label">Asset Group</label>
+            <select id="accGroupSelect" class="select-control" required>
+              <option value="liquid">Liquid Bank &amp; E-Wallets</option>
+              <option value="cash">Physical Cash</option>
+              <option value="investment">Investments &amp; Brokerage</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="accBalanceInput" class="form-label">
+              <span>Current Balance (IDR)</span>
+              <span class="amount-live-preview mono" id="accBalancePreview">Rp 0</span>
+            </label>
+            <input
+              type="number"
+              id="accBalanceInput"
+              inputmode="numeric"
+              class="input-control mono"
+              step="1"
+              value="0"
+              required
+            />
+            <p class="field-hint" id="accReconcileHint">
+              Directly updates the account balance for instant reconciliation.
+            </p>
+          </div>
+
+          <div class="form-error" id="accountFormError" hidden></div>
+        </div>
+
+        <div class="modal-footer modal-footer-between">
+          <button type="button" id="deleteAccountBtn" class="btn btn-danger-ghost" hidden>Delete</button>
+          <div class="footer-right-btns">
+            <button type="button" class="btn btn-ghost" data-close-modal="accountModal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Account</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: UBS GOLD HOLDINGS & COST BASIS EDITOR                        -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="goldModal" role="dialog" aria-modal="true" aria-labelledby="goldModalTitle" hidden>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="goldModalTitle">UBS Gold Holdings &amp; Valuation</h3>
+        <button type="button" class="modal-close" data-close-modal="goldModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="goldForm" class="modal-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="goldGramsInput" class="form-label">Total Gold Weight (grams)</label>
+            <input
+              type="number"
+              id="goldGramsInput"
+              inputmode="decimal"
+              class="input-control mono"
+              min="0"
+              step="0.01"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="goldCostBasisInput" class="form-label">
+              <span>Total Acquisition Cost Basis (IDR)</span>
+              <span class="amount-live-preview mono" id="goldBasisPreview">Rp 0</span>
+            </label>
+            <input
+              type="number"
+              id="goldCostBasisInput"
+              inputmode="numeric"
+              class="input-control mono"
+              min="0"
+              step="1000"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="goldModalMarketInput" class="form-label">
+              <span>Current Market Price / gram (IDR)</span>
+              <span class="amount-live-preview mono" id="goldMarketPreview">Rp 0</span>
+            </label>
+            <input
+              type="number"
+              id="goldModalMarketInput"
+              inputmode="numeric"
+              class="input-control mono"
+              min="0"
+              step="1000"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="goldModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Gold Config</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: MONTHLY FOOD ALLOWANCE CONFIGURATION                         -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="foodConfigModal" role="dialog" aria-modal="true" aria-labelledby="foodModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="foodModalTitle">Monthly Food Allowance Settings</h3>
+        <button type="button" class="modal-close" data-close-modal="foodConfigModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="foodConfigForm" class="modal-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="foodCapInput" class="form-label">
+              <span>Monthly Food Allowance Cap (IDR)</span>
+              <span class="amount-live-preview mono" id="foodCapPreview">Rp 2.000.000</span>
+            </label>
+            <input
+              type="number"
+              id="foodCapInput"
+              inputmode="numeric"
+              class="input-control mono"
+              min="0"
+              step="50000"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="foodRuleModeSelect" class="form-label">Tracking Rule</label>
+            <select id="foodRuleModeSelect" class="select-control">
+              <option value="category_or_accounts">
+                Category "Food &amp; Dining" OR any expense from designated food accounts
+              </option>
+              <option value="category_only">
+                Only "Food &amp; Dining" category (across all accounts)
+              </option>
+              <option value="category_in_accounts">
+                Only "Food &amp; Dining" paid from designated food accounts
+              </option>
+              <option value="accounts_only">
+                All expenses paid from designated food accounts
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group" id="foodAccountsChecklistWrap">
+            <label class="form-label">Designated Food Account(s)</label>
+            <div class="checklist-grid" id="foodAccountsChecklist">
+              <!-- Populated by app.js -->
+            </div>
+            <p class="field-hint">
+              Tip: Leave unchecked under the default rule to track all <code>Food &amp; Dining</code> expenses across every wallet, or check dedicated wallet(s) like Blu / GoPay.
+            </p>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="foodConfigModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Allowance Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: CUSTOMIZABLE SURPLUS ALLOCATION JARS EDITOR                  -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="jarsModal" role="dialog" aria-modal="true" aria-labelledby="jarsModalTitle" hidden>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="jarsModalTitle">Configure Surplus Allocation Jars</h3>
+        <button type="button" class="modal-close" data-close-modal="jarsModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="jarsConfigForm" class="modal-form">
+        <div class="modal-body">
+          <p class="modal-intro">
+            Define percentage rules and default destination accounts for 1-click transfer recording. Percentages must total exactly <strong>100%</strong>.
+          </p>
+
+          <div id="jarsEditorRows" class="jars-editor-rows">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="jars-editor-summary">
+            <button type="button" id="addJarRowBtn" class="btn btn-secondary btn-sm">+ Add Jar</button>
+            <div class="jar-total-indicator">
+              <span>Total Allocation:</span>
+              <strong class="mono" id="jarsPercentTotal">100%</strong>
+            </div>
+          </div>
+
+          <div class="form-error" id="jarsFormError" hidden></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="jarsModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Allocation Rules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: .XLSX IMPORT VALIDATION PREVIEW                              -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="xlsxPreviewModal" role="dialog" aria-modal="true" aria-labelledby="xlsxPreviewTitle" hidden>
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="xlsxPreviewTitle">Excel (.xlsx) Import Validation Preview</h3>
+        <button type="button" class="modal-close" data-close-modal="xlsxPreviewModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="import-stats-bar" id="xlsxImportStatsBar">
+          <!-- Populated by app.js -->
+        </div>
+
+        <div class="table-scroll import-preview-scroll">
+          <table class="ledger-table preview-table">
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>From &rarr; To</th>
+                <th>Category</th>
+                <th class="th-right">Amount</th>
+                <th>Description / Validation Notes</th>
+              </tr>
+            </thead>
+            <tbody id="xlsxPreviewTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="xlsxPreviewModal">Cancel</button>
+        <button type="button" id="confirmXlsxImportBtn" class="btn btn-primary">
+          Import Valid Rows
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: GOOGLE LOGIN & GOOGLE DRIVE CLOUD SYNC                       -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="cloudSyncModal" role="dialog" aria-modal="true" aria-labelledby="cloudSyncModalTitle" hidden>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="cloudSyncModalTitle">Cloud Sync — Google Drive</h3>
+          <p class="modal-subtitle">Serverless OAuth 2.0 sync to private <code class="mono">appDataFolder/cashlogger_state_v1.json</code></p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="cloudSyncModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Live Sync Status Banner -->
+        <div class="cloud-status-banner" id="cloudStatusBanner">
+          <div class="cloud-status-top">
+            <div class="cloud-status-pill-wrap">
+              <span class="sync-status-badge status-local" id="cloudStatusBadge">Offline / Local Only</span>
+              <span class="cloud-status-detail" id="cloudStatusDetail">Working locally via browser storage.</span>
+            </div>
+          </div>
+          <div class="cloud-timestamps-row">
+            <span>Last Cloud Sync: <strong class="mono" id="cloudLastSyncedText">Never</strong></span>
+            <span>Local Snapshot: <strong class="mono" id="cloudLocalModifiedText">Ready</strong></span>
+          </div>
+        </div>
+
+        <!-- Inline Error / Notice Alert -->
+        <div class="form-error" id="cloudSyncErrorBox" hidden></div>
+
+        <!-- Step 1: OAuth 2.0 Web Client ID Configuration -->
+        <div class="cloud-section">
+          <div class="cloud-section-header">
+            <h4 class="cloud-section-title">1. Google OAuth 2.0 Web Client ID</h4>
+            <span class="cloud-origin-pill">
+              Origin: <code class="mono" id="cloudCurrentOriginCode">http://localhost</code>
+              <button type="button" id="copyOriginBtn" class="btn-link" title="Copy current origin for Google Cloud Console">Copy</button>
+            </span>
+          </div>
+          <p class="field-hint cloud-hint-top">
+            Stored strictly in your browser's <code class="mono">localStorage</code> so the same static build runs on <code class="mono">localhost</code> and <code class="mono">wonxdev.github.io</code> with zero hardcoded secrets.
+          </p>
+          <div class="cloud-client-id-row">
+            <input
+              type="text"
+              id="googleClientIdInput"
+              class="input-control mono"
+              placeholder="e.g. 123456789012-abc123def456.apps.googleusercontent.com"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Google OAuth 2.0 Web Client ID"
+            />
+            <div class="cloud-client-id-btns">
+              <button type="button" id="saveClientIdBtn" class="btn btn-secondary btn-sm">Save ID</button>
+              <button type="button" id="clearClientIdBtn" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Google Sign-In & Account Badge -->
+        <div class="cloud-section">
+          <div class="cloud-section-header">
+            <h4 class="cloud-section-title">2. Google Account &amp; Authorization</h4>
+          </div>
+          <div class="google-account-card" id="googleAccountCard">
+            <div class="google-account-info">
+              <div class="google-avatar" id="googleAccountAvatar" aria-hidden="true">G</div>
+              <div class="google-account-meta">
+                <div class="google-account-name" id="googleAccountName">Not Signed In</div>
+                <div class="google-account-email" id="googleAccountEmail">Local storage mode active (wonx_wealth_ledger_v1)</div>
+              </div>
+            </div>
+            <div class="google-account-actions">
+              <button type="button" id="googleSignInBtn" class="btn btn-primary btn-sm">
+                Sign in with Google
+              </button>
+              <button type="button" id="googleSignOutBtn" class="btn btn-danger-ghost btn-sm" hidden>
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Drive Sync Actions & Conflict Guard -->
+        <div class="cloud-section">
+          <div class="cloud-section-header">
+            <h4 class="cloud-section-title">3. Drive Sync Actions &amp; Conflict Guard</h4>
+          </div>
+
+          <div class="cloud-sync-actions-grid">
+            <button type="button" id="pushToDriveBtn" class="btn btn-primary cloud-action-btn" disabled>
+              <span class="cloud-btn-title">&uarr; Push to Drive</span>
+              <span class="cloud-btn-sub">Upload local ledger to appDataFolder</span>
+            </button>
+            <button type="button" id="pullFromDriveBtn" class="btn btn-secondary cloud-action-btn" disabled>
+              <span class="cloud-btn-title">&darr; Pull from Drive</span>
+              <span class="cloud-btn-sub">Compare &amp; restore Drive snapshot</span>
+            </button>
+          </div>
+
+          <!-- Pull / Conflict Comparison Preview Card -->
+          <div class="drive-compare-card" id="driveCompareCard" hidden>
+            <div class="drive-compare-header">
+              <strong>Confirm Cloud Snapshot Restore</strong>
+              <span class="field-hint" id="cmpRecommendationText">Review differences before replacing local state.</span>
+            </div>
+            <div class="drive-compare-grid">
+              <div class="compare-col">
+                <span class="compare-col-title">This Device (Local)</span>
+                <div class="compare-row"><span>Timestamp:</span><strong class="mono" id="cmpLocalTime">&mdash;</strong></div>
+                <div class="compare-row"><span>Accounts:</span><strong class="mono" id="cmpLocalAccounts">0</strong></div>
+                <div class="compare-row"><span>Transactions:</span><strong class="mono" id="cmpLocalTxCount">0</strong></div>
+                <div class="compare-row"><span>Net Worth:</span><strong class="mono" id="cmpLocalNetWorth">Rp 0</strong></div>
+              </div>
+              <div class="compare-col compare-col-remote">
+                <span class="compare-col-title">Google Drive (Remote)</span>
+                <div class="compare-row"><span>Synced At:</span><strong class="mono" id="cmpRemoteTime">&mdash;</strong></div>
+                <div class="compare-row"><span>Accounts:</span><strong class="mono" id="cmpRemoteAccounts">0</strong></div>
+                <div class="compare-row"><span>Transactions:</span><strong class="mono" id="cmpRemoteTxCount">0</strong></div>
+                <div class="compare-row"><span>Net Worth:</span><strong class="mono" id="cmpRemoteNetWorth">Rp 0</strong></div>
+              </div>
+            </div>
+            <div class="drive-compare-actions">
+              <button type="button" id="cancelPullCompareBtn" class="btn btn-ghost btn-sm">Keep Local Data</button>
+              <button type="button" id="confirmApplyPullBtn" class="btn btn-primary btn-sm">Apply Drive State</button>
+            </div>
+          </div>
+
+          <!-- Auto-Sync Options -->
+          <div class="cloud-toggles-stack">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cloudAutoSyncCheck" />
+              <span><strong>Auto-Sync on Changes</strong> &mdash; Automatically push to Google Drive (2.5s debounce) after local edits when signed in</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="cloudSyncOnOpenCheck" />
+              <span><strong>Check Drive on Sign-In / Open</strong> &mdash; Inspect remote snapshot on connect and prompt if Drive has newer data</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="cloudSyncModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 8: CONFIRMATION DIALOG (RESTORE / RESET / DELETE)               -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" hidden>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">Confirm Action</h3>
+        <button type="button" class="modal-close" data-close-modal="confirmModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmModalMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" id="confirmModalAcceptBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
